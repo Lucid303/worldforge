@@ -55,6 +55,7 @@ public class GridEditorScreen extends ForgeScreen {
     private static Set<String> allNamespaces = null;
 
     private final JsonObject original;     // null when making something new
+    private final Screen afterSave;
     private final String recipeId;         // null when making something new
     private final String typeId;
     private final Layout layout;
@@ -126,7 +127,14 @@ public class GridEditorScreen extends ForgeScreen {
     }
 
     public GridEditorScreen(Screen parent, JsonObject original, String recipeId, String presetResult, String newType) {
+        this(parent, original, recipeId, presetResult, newType, null);
+    }
+
+    /** afterSave: where to go once the recipe is saved (Back always goes to the previous screen). */
+    public GridEditorScreen(Screen parent, JsonObject original, String recipeId, String presetResult, String newType,
+                            Screen afterSave) {
         super(Component.literal("World Forge"), parent);
+        this.afterSave = afterSave != null ? afterSave : parent;
         this.original = original;
         this.recipeId = recipeId;
         String type = newType;
@@ -231,12 +239,17 @@ public class GridEditorScreen extends ForgeScreen {
         };
     }
 
+    private boolean labelled() {
+        return layout == Layout.SMITHING || isPair();
+    }
+
     private boolean resultVisible() {
         return !(isPair() && blockMode);
     }
 
     private boolean showCount() {
-        return layout == Layout.CRAFTING || layout == Layout.MECHANICAL || layout == Layout.STONECUTTING || (isPair() && !blockMode);
+        return layout == Layout.CRAFTING || layout == Layout.MECHANICAL || layout == Layout.STONECUTTING
+                || layout == Layout.SMITHING || (isPair() && !blockMode);
     }
 
     private boolean anyKeep() {
@@ -475,7 +488,7 @@ public class GridEditorScreen extends ForgeScreen {
         int total = leftW + pickCols * CELL;
         gridX = Math.max(8, (this.width - total) / 2);
         gridY = 66;
-        resX = gridX + gridW + 28;
+        resX = labelled() ? gridX + 104 : gridX + gridW + 28;
         resY = layout == Layout.MECHANICAL ? gridY + (gridSize * STEP - BOX) / 2 : gridY + STEP;
         pickX = gridX + leftW;
         pickY = 50;
@@ -518,14 +531,10 @@ public class GridEditorScreen extends ForgeScreen {
                     .tooltip(Tooltip.create(Component.literal("On: the recipe also works with the shape flipped left to right."))).build());
         }
         if (layout == Layout.COOKING) {
-            this.addRenderableWidget(Button.builder(Component.literal("-"), b -> changeCook(-20))
-                    .bounds(gridX + 96, belowY, 14, 14).build());
-            this.addRenderableWidget(Button.builder(Component.literal("+"), b -> changeCook(20))
-                    .bounds(gridX + 112, belowY, 14, 14).build());
-            this.addRenderableWidget(Button.builder(Component.literal("-"), b -> changeXp(-0.1f))
-                    .bounds(gridX + 96, belowY + 18, 14, 14).build());
-            this.addRenderableWidget(Button.builder(Component.literal("+"), b -> changeXp(0.1f))
-                    .bounds(gridX + 112, belowY + 18, 14, 14).build());
+            numberBox(gridX + 92, belowY, 40, fmt(cookTime / 20.0), true, false,
+                    v -> cookTime = (int) Math.max(1, Math.min(72000, Math.round(v * 20))));
+            numberBox(gridX + 92, belowY + 18, 40, fmt(experience), true, false,
+                    v -> experience = (float) Math.max(0, Math.min(100, v)));
         }
         if (isPair()) {
             this.addRenderableWidget(Button.builder(
@@ -535,18 +544,18 @@ public class GridEditorScreen extends ForgeScreen {
                     }).bounds(gridX, belowY, 126, 20)
                     .tooltip(Tooltip.create(Component.literal("Switch between making a new item and blocking the combination."))).build());
             if (!blockMode) {
-                int step = layout == Layout.ANVIL ? 1 : 5;
-                this.addRenderableWidget(Button.builder(Component.literal("-"), b -> changePairNumber(-step))
-                        .bounds(gridX + 96, belowY + 26, 14, 14).build());
-                this.addRenderableWidget(Button.builder(Component.literal("+"), b -> changePairNumber(step))
-                        .bounds(gridX + 112, belowY + 26, 14, 14).build());
+                numberBox(gridX + 70, belowY + 26, 40, String.valueOf(layout == Layout.ANVIL ? levelCost : xpReward), false, false, v -> {
+                    if (layout == Layout.ANVIL) {
+                        levelCost = (int) Math.max(1, Math.min(100, v));
+                    } else {
+                        xpReward = (int) Math.max(0, Math.min(1000, v));
+                    }
+                });
             }
         }
         if (showCount()) {
-            this.addRenderableWidget(Button.builder(Component.literal("-"), b -> changeCount(-1))
-                    .bounds(resX - 10, resY + BOX + 4, 14, 14).build());
-            this.addRenderableWidget(Button.builder(Component.literal("+"), b -> changeCount(1))
-                    .bounds(resX + BOX - 4, resY + BOX + 4, 14, 14).build());
+            numberBox(resX - 8, resY + BOX + 4, 36, String.valueOf(resultCount), false, false,
+                    v -> resultCount = (int) Math.max(1, Math.min(64, v)));
         }
 
         this.addRenderableWidget(Button.builder(Component.literal("Save"), b -> save())
@@ -831,7 +840,7 @@ public class GridEditorScreen extends ForgeScreen {
     public void onServerResult(boolean ok, String message) {
         status = message;
         if (ok && this.minecraft != null) {
-            this.minecraft.setScreen(parent);
+            this.minecraft.setScreen(afterSave);
         }
     }
 
@@ -896,10 +905,8 @@ public class GridEditorScreen extends ForgeScreen {
 
     // ------------------------------------------------------------ drawing
 
-    private String cookText() {
-        String time = cookTime % 20 == 0 ? (cookTime / 20) + " s"
-                : String.format(Locale.ROOT, "%.1f s", cookTime / 20.0);
-        return "Cook time: " + time;
+    private static String fmt(double v) {
+        return v == Math.floor(v) ? String.valueOf((long) v) : String.valueOf(Math.round(v * 1000.0) / 1000.0);
     }
 
     @Override
@@ -938,7 +945,7 @@ public class GridEditorScreen extends ForgeScreen {
         }
 
         if (resultVisible()) {
-            g.drawString(this.font, "->", resX - 22, resY + 6, 0xFFFFFF);
+            g.drawString(this.font, "->", resX - (labelled() ? 16 : 22), resY + 6, 0xFFFFFF);
             g.drawString(this.font, "Makes", resX - 2, resY - 11, 0xFFFFFF);
             Ui.slot(g, resX, resY, BOX);
             if (!resultStack.isEmpty()) {
@@ -949,15 +956,16 @@ public class GridEditorScreen extends ForgeScreen {
             if (selected == RESULT) {
                 Ui.outline(g, resX - 1, resY - 1, BOX + 2, BOX + 2, 0xFFFFFF55);
             }
-            if (showCount()) {
-                g.drawCenteredString(this.font, String.valueOf(resultCount), resX + BOX / 2, resY + BOX + 7, 0xFFFFFF);
+            if (!showCount() && layout == Layout.COOKING) {
+                g.drawString(this.font, "Always 1", resX - 6, resY + BOX + 7, 0x888888);
             }
             if (Ui.inside(mouseX, mouseY, resX, resY, BOX, BOX) && !resultStack.isEmpty()) {
                 hoverText = resultStack.getHoverName();
             }
         } else {
-            g.drawString(this.font, "This combination", gridX + 3 * STEP - 6, resY, 0xFF5555);
-            g.drawString(this.font, "will be BLOCKED", gridX + 3 * STEP - 6, resY + 11, 0xFF5555);
+            int below = gridY + 3 * STEP + 6;
+            g.drawString(this.font, "This combination", gridX, below + 26, 0xFF5555);
+            g.drawString(this.font, "will be BLOCKED", gridX, below + 37, 0xFF5555);
         }
 
         int belowY = gridY + 3 * STEP + 6;
@@ -965,20 +973,19 @@ public class GridEditorScreen extends ForgeScreen {
             case CRAFTING -> g.drawString(this.font, shaped ? "Shaped: exact layout" : "Shapeless: any order",
                     gridX, belowY + 24, 0xAAAAAA);
             case COOKING -> {
-                g.drawString(this.font, cookText(), gridX, belowY + 3, 0xFFFFFF);
-                g.drawString(this.font, "XP: " + String.format(Locale.ROOT, "%.2f", experience),
-                        gridX, belowY + 21, 0xFFFFFF);
+                g.drawString(this.font, "Seconds:", gridX, belowY + 4, 0xFFFFFF);
+                g.drawString(this.font, "XP:", gridX, belowY + 22, 0xFFFFFF);
             }
             case STONECUTTING -> g.drawString(this.font, "1 item in, items out", gridX, belowY + 3, 0xAAAAAA);
             case SMITHING -> g.drawString(this.font, "All 3 squares are needed", gridX, belowY + 3, 0xAAAAAA);
             case ANVIL -> {
                 if (!blockMode) {
-                    g.drawString(this.font, "XP levels: " + levelCost, gridX, belowY + 29, 0xFFFFFF);
+                    g.drawString(this.font, "XP levels:", gridX, belowY + 30, 0xFFFFFF);
                 }
             }
             case GRINDSTONE -> {
                 if (!blockMode) {
-                    g.drawString(this.font, "XP given: " + xpReward, gridX, belowY + 29, 0xFFFFFF);
+                    g.drawString(this.font, "XP given:", gridX, belowY + 30, 0xFFFFFF);
                 }
             }
         }

@@ -191,6 +191,14 @@ public class BiomeForgeScreen extends ForgeScreen {
                 status = "Resetting...";
             }
         }).bounds(wheelX - 38, wheelY + WHEEL_R + 64, 76, 18).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Mobs"), b -> {
+            if (selected == null) {
+                status = "Pick a biome on the left first.";
+            } else {
+                this.minecraft.setScreen(new BiomeSpawnsScreen(this, selected));
+            }
+        }).bounds(wheelX - 38, wheelY + WHEEL_R + 84, 76, 18)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Choose which mobs spawn in this biome."))).build());
         this.addRenderableWidget(Button.builder(Component.literal("Back"), b -> this.onClose())
                 .bounds(this.width - 78, this.height - 28, 70, 20).build());
         updateHex();
@@ -227,13 +235,11 @@ public class BiomeForgeScreen extends ForgeScreen {
                 break;
             }
             final ResourceLocation id = filtered.get(index);
-            String name = id.getNamespace().equals("minecraft") ? id.getPath() : id.toString();
-            String label = (id.equals(selected) ? "> " : "") + name;
-            addDynamic(Button.builder(Component.literal(this.font.plainSubstrByWidth(label, 124)),
-                    b -> {
-                        selectBiome(id);
-                        buildList();
-                    }).bounds(col0, 46 + i * 15, 132, 14).build());
+            String label = (id.equals(selected) ? "> " : "") + Names.display("biome", id.toString());
+            addDynamic(new RowButton(col0, 46 + i * 15, 132, 14, label, b -> {
+                selectBiome(id);
+                buildList();
+            }), id.toString());
         }
     }
 

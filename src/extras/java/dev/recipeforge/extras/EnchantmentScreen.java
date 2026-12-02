@@ -5,17 +5,23 @@ import java.util.List;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import dev.recipeforge.IdPickerScreen;
+import dev.recipeforge.Names;
 import dev.recipeforge.RecipeEditPayload;
 import dev.recipeforge.StationInfo;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -84,6 +90,7 @@ public class EnchantmentScreen extends NumberRowsScreen {
                 addRow("Lowest cost: per level", 0, 1000, "min_cost", "per_level_above_first");
                 addRow("Highest cost: base", 0, 1000, "max_cost", "base");
                 addRow("Highest cost: per level", 0, 1000, "max_cost", "per_level_above_first");
+                addButtonRows();
                 status = "";
                 this.rebuildWidgets();
             } catch (Exception e) {
@@ -94,29 +101,53 @@ public class EnchantmentScreen extends NumberRowsScreen {
         }
     }
 
-    @Override
-    protected void addExtraWidgets(int y) {
-        if (json == null || !json.has("supported_items")) {
-            return;
+    private static final String[][] AVAILABILITY = {
+            {"minecraft:in_enchanting_table", "Enchanting table"},
+            {"minecraft:on_random_loot", "Chest loot"},
+            {"minecraft:tradeable", "Villager trades"},
+            {"minecraft:on_mob_spawn_equipment", "Mob equipment"}};
+
+    private boolean inTag(String tag) {
+        Minecraft mc = Minecraft.getInstance();
+        ResourceLocation me = ResourceLocation.tryParse(id);
+        ResourceLocation tagId = ResourceLocation.tryParse(tag);
+        if (mc.level == null || me == null || tagId == null) {
+            return false;
         }
-        this.addRenderableWidget(Button.builder(Component.literal("Change"), b -> {
-            List<String> tags = new ArrayList<>(TagForgeScreen.tagNames(BuiltInRegistries.ITEM));
-            this.minecraft.setScreen(new IdPickerScreen(this, "Items it applies to", tags, tag -> {
-                json.addProperty("supported_items", "#" + tag);
-                if (json.has("primary_items")) {
-                    json.addProperty("primary_items", "#" + tag);
-                }
-            }));
-        }).bounds(left + 330, y, 70, 18)
-                .tooltip(Tooltip.create(Component.literal("Choose a tag of items this enchantment can go on."))).build());
+        Registry<Enchantment> registry = mc.level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        return registry.getHolder(ResourceKey.create(Registries.ENCHANTMENT, me))
+                .map(h -> h.is(TagKey.create(Registries.ENCHANTMENT, tagId))).orElse(false);
     }
 
-    @Override
-    protected void drawExtra(GuiGraphics g, int y) {
+    private void toggleTag(String tag) {
+        JsonObject o = new JsonObject();
+        JsonArray list = new JsonArray();
+        list.add(id);
+        boolean now = inTag(tag);
+        o.add("add", now ? new JsonArray() : list);
+        o.add("remove", now ? list : new JsonArray());
+        PacketDistributor.sendToServer(new RecipeEditPayload("TAG_EDIT", "enchantment|" + tag, o.toString()));
+        status = "Updating...";
+    }
+
+    private void addButtonRows() {
+        buttonRows.clear();
         if (json != null && json.has("supported_items")) {
-            g.drawString(this.font, "Applies to:", left + 4, y + 5, 0xFFFFFF);
-            g.drawString(this.font, this.font.plainSubstrByWidth(json.get("supported_items").toString().replace("\"", ""), 245),
-                    left + 76, y + 5, 0xAAAAAA);
+            buttonRows.add(new ButtonRow("Applies to",
+                    () -> Names.pretty(json.get("supported_items").toString().replace("\"", "")), "Change",
+                    "Choose a tag of items this enchantment can go on.", () -> {
+                        List<String> tags = new ArrayList<>(TagForgeScreen.tagNames(BuiltInRegistries.ITEM));
+                        this.minecraft.setScreen(new IdPickerScreen(this, "Items it applies to", tags, tag -> {
+                            json.addProperty("supported_items", "#" + tag);
+                            if (json.has("primary_items")) {
+                                json.addProperty("primary_items", "#" + tag);
+                            }
+                        }));
+                    }));
+        }
+        for (String[] a : AVAILABILITY) {
+            buttonRows.add(new ButtonRow("Appears in: " + a[1], () -> inTag(a[0]) ? "Yes" : "No", "Switch",
+                    "Switch whether this enchantment can show up here. Applies right away.", () -> toggleTag(a[0])));
         }
     }
 

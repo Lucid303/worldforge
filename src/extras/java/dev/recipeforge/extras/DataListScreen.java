@@ -7,6 +7,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 
 import dev.recipeforge.ForgeScreen;
+import dev.recipeforge.Names;
+import dev.recipeforge.RowButton;
 import dev.recipeforge.RecipeEditPayload;
 import dev.recipeforge.SearchFilter;
 import dev.recipeforge.StationInfo;
@@ -95,9 +97,9 @@ public class DataListScreen extends ForgeScreen {
                 break;
             }
             final String id = filtered.get(index);
-            addDynamic(Button.builder(Component.literal(this.font.plainSubstrByWidth(id, boxWidth - 10)), b ->
-                    this.minecraft.setScreen(enchantments ? new EnchantmentScreen(this, id) : new GenScreen(this, id)))
-                    .bounds(left, top + i * ROW, boxWidth, ROW - 2).build());
+            addDynamic(new RowButton(left, top + i * ROW, boxWidth, ROW - 2,
+                    enchantments ? Names.display("enchantment", id) : Names.prettyWithMod(id),
+                    b -> this.minecraft.setScreen(enchantments ? new EnchantmentScreen(this, id) : new GenScreen(this, id))), id);
         }
     }
 

@@ -77,7 +77,7 @@ public final class History {
         if (action.startsWith("LOOT")) {
             return "loot";
         }
-        if (action.startsWith("BIOME")) {
+        if (action.startsWith("BIOME") || action.startsWith("SPAWN")) {
             return "biome";
         }
         if (action.startsWith("STRUCT")) {
@@ -128,6 +128,21 @@ public final class History {
         while (entries.size() > MAX_ENTRIES) {
             entries.remove(0);
         }
+        save();
+    }
+
+    public static synchronized boolean remove(long seq) {
+        load();
+        boolean removed = entries.removeIf(e -> e.seq == seq);
+        if (removed) {
+            save();
+        }
+        return removed;
+    }
+
+    public static synchronized void clear() {
+        load();
+        entries.clear();
         save();
     }
 

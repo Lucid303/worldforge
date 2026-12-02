@@ -46,7 +46,7 @@ public class ModRecipeScreen extends ForgeScreen {
 
     private record Header(String label, Runnable add, Runnable addFluid) implements Row {}
 
-    private record SlotRow(String label, JsonObject obj, Runnable remove) implements Row {}
+    private record SlotRow(String label, JsonObject obj, Runnable remove, JsonObject countOwner) implements Row {}
 
     private record NumRow(String label, JsonObject owner, String key, boolean isInt) implements Row {}
 
@@ -57,6 +57,7 @@ public class ModRecipeScreen extends ForgeScreen {
     private record TextRow(String label, String value) implements Row {}
 
     private final String recipeId;      // null when this is a new recipe
+    private final Screen afterSave;
     private final JsonObject json;
     private final String typeId;
     private final List<Row> rows = new ArrayList<>();
@@ -68,7 +69,12 @@ public class ModRecipeScreen extends ForgeScreen {
     private JsonArray pendingFluidList = null;
 
     public ModRecipeScreen(Screen parent, String recipeId, JsonObject json, String presetResult) {
+        this(parent, recipeId, json, presetResult, null);
+    }
+
+    public ModRecipeScreen(Screen parent, String recipeId, JsonObject json, String presetResult, Screen afterSave) {
         super(Component.literal("World Forge"), parent);
+        this.afterSave = afterSave != null ? afterSave : parent;
         this.recipeId = recipeId;
         this.json = json;
         this.typeId = json.has("type") && json.get("type").isJsonPrimitive() ? json.get("type").getAsString() : "?";
@@ -101,6 +107,23 @@ public class ModRecipeScreen extends ForgeScreen {
                 || (o.has("fluid_tag") && o.get("fluid_tag").isJsonPrimitive());
     }
 
+    private static boolean isStackLike(JsonObject o) {
+        if (isStack(o) || isStack(unwrap(o))) {
+            return true;
+        }
+        return o.has("ingredient") && o.get("ingredient").isJsonObject() && isStack(unwrap(o.getAsJsonObject("ingredient")));
+    }
+
+    private static SlotRow makeSlot(String label, JsonObject raw, Runnable remove) {
+        JsonObject inner = raw;
+        if (raw.has("ingredient") && raw.get("ingredient").isJsonObject() && isStack(unwrap(raw.getAsJsonObject("ingredient")))) {
+            inner = unwrap(raw.getAsJsonObject("ingredient"));
+        } else if (!isStack(raw)) {
+            inner = unwrap(raw);
+        }
+        return new SlotRow(label, inner, remove, raw);
+    }
+
     /** Some mods wrap an ingredient as {"item": {"item": "..."}}. */
     private static JsonObject unwrap(JsonObject o) {
         if (o.has("item") && o.get("item").isJsonObject() && isStack(o.getAsJsonObject("item"))) {
@@ -130,9 +153,8 @@ public class ModRecipeScreen extends ForgeScreen {
             if (v.isJsonArray()) {
                 walkArray(obj, key, v.getAsJsonArray(), label);
             } else if (v.isJsonObject()) {
-                JsonObject inner = unwrap(v.getAsJsonObject());
-                if (isStack(inner)) {
-                    rows.add(new SlotRow(label, inner, null));
+                if (isStackLike(v.getAsJsonObject())) {
+                    rows.add(makeSlot(label, v.getAsJsonObject(), null));
                 } else {
                     walkObject(v.getAsJsonObject(), label);
                 }
@@ -161,7 +183,7 @@ public class ModRecipeScreen extends ForgeScreen {
     private void walkArray(JsonObject owner, String key, JsonArray arr, String label) {
         boolean stacks = arr.isEmpty() ? looksLikeStackList(key) : true;
         for (JsonElement el : arr) {
-            if (!el.isJsonObject() || !isStack(unwrap(el.getAsJsonObject()))) {
+            if (!el.isJsonObject() || !isStackLike(el.getAsJsonObject())) {
                 stacks = false;
             }
         }
@@ -188,7 +210,7 @@ public class ModRecipeScreen extends ForgeScreen {
         int n = 1;
         for (JsonElement el : new ArrayList<>(arr.asList())) {
             final JsonElement element = el;
-            rows.add(new SlotRow(label + " " + n++, unwrap(el.getAsJsonObject()), () -> {
+            rows.add(makeSlot(label + " " + n++, el.getAsJsonObject(), () -> {
                 arr.remove(element);
                 changed();
             }));
@@ -422,23 +444,23 @@ public class ModRecipeScreen extends ForgeScreen {
                     .bounds(left + 180, y + 2, 28, 16)
                     .tooltip(tip("Use a tag (like planks) so any item in the tag works.")).build());
         }
-        final String countKey = o.has("count") ? "count" : (o.has("amount") ? "amount" : null);
-        if (countKey != null) {
-            final int step = countKey.equals("amount") ? 50 : 1;
-            this.addRenderableWidget(Button.builder(Component.literal("-"),
-                    b -> changeNumber(o, countKey, -step * (Screen.hasShiftDown() ? 10 : 1)))
-                    .bounds(left + 246, y + 2, 14, 16)
-                    .tooltip(tip(countKey.equals("amount") ? "Less fluid (50 mB). Hold Shift for 500." : "Fewer. Hold Shift for 10.")).build());
-            this.addRenderableWidget(Button.builder(Component.literal("+"),
-                    b -> changeNumber(o, countKey, step * (Screen.hasShiftDown() ? 10 : 1)))
-                    .bounds(left + 262, y + 2, 14, 16)
-                    .tooltip(tip(countKey.equals("amount") ? "More fluid (50 mB). Hold Shift for 500." : "More. Hold Shift for 10.")).build());
-        }
-        if (o.has("chance")) {
-            this.addRenderableWidget(Button.builder(Component.literal("-"), b -> changeChance(o, -0.05))
-                    .bounds(left + 316, y + 2, 14, 16).tooltip(tip("Lower the chance of this output.")).build());
-            this.addRenderableWidget(Button.builder(Component.literal("+"), b -> changeChance(o, 0.05))
-                    .bounds(left + 332, y + 2, 14, 16).tooltip(tip("Raise the chance of this output.")).build());
+        // how many items / how many mB: click the box and type. A stack that has no count yet gets one when it is above 1.
+        final JsonObject owner = s.countOwner();
+        final boolean isFluid = o.has("fluid") || o.has("fluid_tag");
+        final String countKey = owner.has("count") ? "count" : (owner.has("amount") ? "amount"
+                : (o.has("count") ? "count" : (o.has("amount") ? "amount" : (isFluid ? "amount" : "count"))));
+        final JsonObject countHolder = owner.has(countKey) ? owner : (o.has(countKey) ? o : owner);
+        String shown = countHolder.has(countKey) ? countHolder.get(countKey).getAsString() : (countKey.equals("amount") ? "1000" : "1");
+        numberBox(left + 212, y + 2, 40, shown, false, false, v -> {
+            int n = (int) Math.max(countKey.equals("count") ? 1 : 0, Math.min(1_000_000, v));
+            if (countHolder.has(countKey) || n > 1 || countKey.equals("amount")) {
+                countHolder.addProperty(countKey, n);
+            }
+        });
+        JsonObject chanceHolder = owner.has("chance") ? owner : (o.has("chance") ? o : null);
+        if (chanceHolder != null) {
+            numberBox(left + 270, y + 2, 40, chanceHolder.get("chance").getAsString(), true, false,
+                    v -> chanceHolder.addProperty("chance", Math.max(0.0, Math.min(1.0, v))));
         }
         if (s.remove() != null) {
             this.addRenderableWidget(Button.builder(Component.literal("X"), b -> s.remove().run())
@@ -447,20 +469,13 @@ public class ModRecipeScreen extends ForgeScreen {
     }
 
     private void addNumButtons(NumRow n, int y) {
-        double[] steps = n.isInt() ? new double[] {-10, -1, 1, 10} : new double[] {-0.1, -0.01, 0.01, 0.1};
-        String[] names = n.isInt() ? new String[] {"-10", "-1", "+1", "+10"} : new String[] {"-.1", "-.01", "+.01", "+.1"};
-        for (int s = 0; s < 4; s++) {
-            final double step = steps[s];
-            this.addRenderableWidget(Button.builder(Component.literal(names[s]), b -> {
-                double now = n.owner().get(n.key()).getAsDouble();
-                double next = Math.max(0, now + step);
-                if (n.isInt()) {
-                    n.owner().addProperty(n.key(), (int) Math.round(next));
-                } else {
-                    n.owner().addProperty(n.key(), Math.round(next * 100.0) / 100.0);
-                }
-            }).bounds(left + 250 + s * 32, y + 2, 30, 16).build());
-        }
+        numberBox(left + 200, y + 2, 70, n.owner().get(n.key()).getAsString(), !n.isInt(), false, v -> {
+            if (n.isInt()) {
+                n.owner().addProperty(n.key(), (int) Math.round(Math.max(0, v)));
+            } else {
+                n.owner().addProperty(n.key(), Math.max(0, v));
+            }
+        });
     }
 
     private static void changeNumber(JsonObject o, String key, int delta) {
@@ -522,7 +537,7 @@ public class ModRecipeScreen extends ForgeScreen {
     public void onServerResult(boolean ok, String message) {
         status = message;
         if (ok && this.minecraft != null) {
-            this.minecraft.setScreen(parent);
+            this.minecraft.setScreen(afterSave);
         }
     }
 
@@ -566,20 +581,17 @@ public class ModRecipeScreen extends ForgeScreen {
                     if (!icon.isEmpty()) {
                         g.renderItem(icon, left + 4, y + 3);
                     }
-                    g.drawString(this.font, this.font.plainSubstrByWidth(textOf(o), 112), left + 24, y + 7, 0xFFFFFF);
-                    if (o.has("count")) {
-                        g.drawString(this.font, "x" + o.get("count").getAsInt(), left + 212, y + 7, 0xAAAAAA);
-                    } else if (o.has("amount")) {
-                        g.drawString(this.font, o.get("amount").getAsInt() + " mB", left + 212, y + 7, 0xAAAAAA);
+                    Ui.scrollText(g, this.font, textOf(o), left + 24, y + 7, 112, 0xFFFFFF,
+                            Ui.inside(mouseX, mouseY, left + 24, y, 112, ROW));
+                    if (o.has("fluid") || o.has("fluid_tag")) {
+                        g.drawString(this.font, "mB", left + 254, y + 7, 0xAAAAAA);
                     }
-                    if (o.has("chance")) {
-                        g.drawString(this.font, String.format(java.util.Locale.ROOT, "%.2f", o.get("chance").getAsDouble()),
-                                left + 282, y + 7, 0xAAAAAA);
+                    if (s.countOwner().has("chance") || o.has("chance")) {
+                        g.drawString(this.font, "chance", left + 314, y + 7, 0xAAAAAA);
                     }
                 }
                 case NumRow n -> {
                     g.drawString(this.font, this.font.plainSubstrByWidth(n.label(), 190), left + 4, y + 7, 0xFFFFFF);
-                    g.drawString(this.font, n.owner().get(n.key()).getAsString(), left + 200, y + 7, 0xFFFF55);
                 }
                 case ToggleRow t -> g.drawString(this.font, this.font.plainSubstrByWidth(t.label(), 190), left + 4, y + 7, 0xFFFFFF);
                 case CycleRow c -> g.drawString(this.font, this.font.plainSubstrByWidth(c.label(), 190), left + 4, y + 7, 0xFFFFFF);

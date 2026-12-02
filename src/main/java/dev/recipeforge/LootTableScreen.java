@@ -277,10 +277,12 @@ public class LootTableScreen extends ForgeScreen {
     }
 
     private void addHeaderButtons(int p, int y) {
-        this.addRenderableWidget(Button.builder(Component.literal("-"), b -> changeRolls(p, -1))
-                .bounds(left + 170, y + 2, 14, 16).tooltip(tip("Fewer rolls: how many times this pool picks an item.")).build());
-        this.addRenderableWidget(Button.builder(Component.literal("+"), b -> changeRolls(p, 1))
-                .bounds(left + 186, y + 2, 14, 16).tooltip(tip("More rolls: how many times this pool picks an item.")).build());
+        JsonObject pool = pool(p);
+        String rolls = pool.has("rolls") && pool.get("rolls").isJsonPrimitive() ? rollsText(pool) : "";
+        numberBox(left + 130, y + 2, 40, rolls, false, false, v -> {
+            pool(p).addProperty("rolls", (int) Math.max(0, Math.min(100, v)));
+            unsaved = true;
+        });
         this.addRenderableWidget(Button.builder(Component.literal("Add item"), b ->
                 this.minecraft.setScreen(new ItemPickerScreen(this, "Add an item", false, id -> {
                     JsonObject e = new JsonObject();
@@ -288,11 +290,11 @@ public class LootTableScreen extends ForgeScreen {
                     e.addProperty("name", id);
                     entries(p).add(e);
                     changed();
-                }))).bounds(left + 210, y + 2, 64, 16).tooltip(tip("Add an item this pool can drop.")).build());
+                }))).bounds(left + 180, y + 2, 64, 16).tooltip(tip("Add an item this pool can drop.")).build());
         this.addRenderableWidget(Button.builder(Component.literal("Remove pool"), b -> {
             pools().remove(p);
             changed();
-        }).bounds(left + 278, y + 2, 80, 16).tooltip(tip("Delete this whole pool and all its items.")).build());
+        }).bounds(left + 248, y + 2, 80, 16).tooltip(tip("Delete this whole pool and all its items.")).build());
     }
 
     private void addEntryButtons(int p, int e, int y) {
@@ -303,18 +305,25 @@ public class LootTableScreen extends ForgeScreen {
                     entry.addProperty("name", id);
                     changed();
                 }))).bounds(left + 144, y + 2, 34, 16).tooltip(tip("Change which item drops.")).build());
-        this.addRenderableWidget(Button.builder(Component.literal("-"), b -> changeWeight(p, e, -1))
-                .bounds(left + 210, y + 2, 14, 16).tooltip(tip("Less likely (lower weight).")).build());
-        this.addRenderableWidget(Button.builder(Component.literal("+"), b -> changeWeight(p, e, 1))
-                .bounds(left + 226, y + 2, 14, 16).tooltip(tip("More likely (higher weight).")).build());
-        this.addRenderableWidget(Button.builder(Component.literal("-"), b -> changeCount(p, e, -1, 0))
-                .bounds(left + 282, y + 2, 14, 16).tooltip(tip("Fewest items that can drop: lower.")).build());
-        this.addRenderableWidget(Button.builder(Component.literal("+"), b -> changeCount(p, e, 1, 0))
-                .bounds(left + 298, y + 2, 14, 16).tooltip(tip("Fewest items that can drop: higher.")).build());
-        this.addRenderableWidget(Button.builder(Component.literal("-"), b -> changeCount(p, e, 0, -1))
-                .bounds(left + 318, y + 2, 14, 16).tooltip(tip("Most items that can drop: lower.")).build());
-        this.addRenderableWidget(Button.builder(Component.literal("+"), b -> changeCount(p, e, 0, 1))
-                .bounds(left + 334, y + 2, 14, 16).tooltip(tip("Most items that can drop: higher.")).build());
+        numberBox(left + 196, y + 2, 34, String.valueOf(weightOf(entry(p, e))), false, false, v -> {
+            entry(p, e).addProperty("weight", (int) Math.max(1, Math.min(1000, v)));
+            unsaved = true;
+        });
+        int[] range = countRange(entry(p, e));
+        numberBox(left + 246, y + 2, 30, range[0] < 0 ? "" : String.valueOf(range[0]), false, false, v -> {
+            JsonObject entry = entry(p, e);
+            int[] r = countRange(entry);
+            int min = (int) Math.max(0, Math.min(64, v));
+            setCountRange(entry, min, Math.max(min, r[1] < 0 ? min : r[1]));
+            unsaved = true;
+        });
+        numberBox(left + 290, y + 2, 30, range[1] < 0 ? "" : String.valueOf(range[1]), false, false, v -> {
+            JsonObject entry = entry(p, e);
+            int[] r = countRange(entry);
+            int max = (int) Math.max(0, Math.min(64, v));
+            setCountRange(entry, Math.min(r[0] < 0 ? max : r[0], max), max);
+            unsaved = true;
+        });
         this.addRenderableWidget(Button.builder(Component.literal("X"), b -> {
             entries(p).remove(e);
             changed();
@@ -503,16 +512,15 @@ public class LootTableScreen extends ForgeScreen {
             Row row = rows.get(index);
             int y = top + i * ROW;
             if (row.entry() < 0) {
-                g.drawString(this.font, "Pool " + (row.pool() + 1) + "   rolls: " + rollsText(pool(row.pool())),
-                        left + 4, y + 7, 0xFFFFFF);
+                g.drawString(this.font, "Pool " + (row.pool() + 1) + "   rolls:", left + 4, y + 7, 0xFFFFFF);
             } else {
                 JsonObject entry = entry(row.pool(), row.entry());
                 g.renderItem(iconOf(entry), left + 4, y + 2);
-                g.drawString(this.font, this.font.plainSubstrByWidth(nameOf(entry), 116), left + 24, y + 7, 0xFFFFFF);
-                g.drawString(this.font, "W:" + weightOf(entry), left + 182, y + 7, 0xAAAAAA);
-                int[] c = countRange(entry);
-                String count = c[0] < 0 ? "x?" : (c[0] == c[1] ? "x" + c[0] : "x" + c[0] + "-" + c[1]);
-                g.drawString(this.font, count, left + 244, y + 7, 0xAAAAAA);
+                Ui.scrollText(g, this.font, nameOf(entry), left + 24, y + 7, 116, 0xFFFFFF,
+                        Ui.inside(mouseX, mouseY, left + 24, y, 116, ROW));
+                g.drawString(this.font, "W", left + 184, y + 7, 0xAAAAAA);
+                g.drawString(this.font, "x", left + 236, y + 7, 0xAAAAAA);
+                g.drawString(this.font, "to", left + 279, y + 7, 0xAAAAAA);
             }
         }
         if (rows.isEmpty() && !isDisabled()) {

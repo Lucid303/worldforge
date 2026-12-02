@@ -1,4 +1,4 @@
-# World Forge (version 0.9.0)
+# World Forge (version 0.10.0)
 
 A creative-mode toolbox for designing modpacks in game. NeoForge 1.21.1.
 Press LEFT ALT in a creative world to open the hub (change the key in Controls > World Forge).
@@ -11,7 +11,8 @@ Press LEFT ALT in a creative world to open the hub (change the key in Controls >
   reads the recipe's own structure: item slots, fluid slots, numbers, switches and lists.
 - Loot Forge: block drops, mob drops, chest loot (every mod's loot tables work).
 - Structure Forge: choose which biomes a structure spawns in (re-enter the world to apply).
-- Biome Forge: change grass, leaf, water, underwater, sky and fog colours with a colour wheel.
+- Biome Forge: change grass, leaf, water, underwater, sky and fog colours with a colour wheel, and choose which mobs
+  spawn in the biome (Mobs button).
 - Tag Forge: add or remove items, blocks and mobs from tags like planks or ores.
 - Enchantment Forge: levels, weight, costs and which items an enchantment applies to (re-enter the world).
 - World Gen Forge: ore count per chunk, rarity, height range and vein size (re-enter the world, new chunks only).

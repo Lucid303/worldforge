@@ -3,6 +3,7 @@ package dev.recipeforge;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -19,6 +20,7 @@ public class IdPickerScreen extends ForgeScreen {
     private final String heading;
     private final List<String> ids;
     private final Consumer<String> onPick;
+    private final Function<String, String> namer;
     private final List<String> filtered = new ArrayList<>();
     private EditBox searchBox;
     private String lastFilter = "";
@@ -29,7 +31,12 @@ public class IdPickerScreen extends ForgeScreen {
     private final int top = 54;
 
     public IdPickerScreen(Screen parent, String heading, List<String> ids, Consumer<String> onPick) {
+        this(parent, heading, ids, onPick, Names::prettyWithMod);
+    }
+
+    public IdPickerScreen(Screen parent, String heading, List<String> ids, Consumer<String> onPick, Function<String, String> namer) {
         super(Component.literal(heading), parent);
+        this.namer = namer;
         this.heading = heading;
         this.ids = ids;
         this.onPick = onPick;
@@ -87,10 +94,10 @@ public class IdPickerScreen extends ForgeScreen {
                 break;
             }
             final String id = filtered.get(index);
-            addDynamic(Button.builder(Component.literal(this.font.plainSubstrByWidth(id, boxWidth - 10)), b -> {
+            addDynamic(new RowButton(left, top + i * ROW, boxWidth, ROW - 2, namer.apply(id), b -> {
                 onPick.accept(id);
                 this.onClose();
-            }).bounds(left, top + i * ROW, boxWidth, ROW - 2).build());
+            }), id);
         }
     }
 

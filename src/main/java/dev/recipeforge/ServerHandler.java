@@ -68,7 +68,22 @@ public final class ServerHandler {
                     String a = payload.action();
                     if (LootServer.handle(a, player, server, payload.recipeId(), payload.json())
                             || BiomeServer.handle(a, player, server, payload.recipeId(), payload.json())
-                            || StructureServer.handle(a, player, server, payload.recipeId(), payload.json())) {
+                            || StructureServer.handle(a, player, server, payload.recipeId(), payload.json())
+                            || SpawnServer.handle(a, player, server, payload.recipeId(), payload.json())) {
+                        return;
+                    }
+                    if (a.equals("HISTORY_DELETE")) {
+                        try {
+                            History.remove(Long.parseLong(payload.recipeId().trim()));
+                            ok(player, "Removed from the history.");
+                        } catch (NumberFormatException e) {
+                            fail(player, "Bad history number.");
+                        }
+                        return;
+                    }
+                    if (a.equals("HISTORY_CLEAR")) {
+                        History.clear();
+                        ok(player, "The history is empty now.");
                         return;
                     }
                     if (a.equals("EXPORT_PACK")) {

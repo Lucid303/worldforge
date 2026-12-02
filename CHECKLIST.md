@@ -1,4 +1,4 @@
-# World Forge 0.9.0 - things to check
+# World Forge 0.10.0 - things to check
 
 ## Fixes from last round
 1. Biome Forge: Apply really changes the colour in the world and it stays after leaving the screen / restarting.
@@ -66,3 +66,27 @@
 - Mechanical crafter grids bigger than 6x6 can be viewed but not saved from the grid (use the Text button).
 - If a machine has no recipe with a fluid in it, "Add fluid" uses the standard format and Save may refuse it.
 - The recipe list shows a mechanical crafting recipe in a 3-wide preview even when the real shape is wider.
+
+
+## New in 0.10.0
+29. Recipe Forge: after Edit -> Back, no yellow "Opening..." text is left behind.
+30. New recipe -> pick a station -> Back goes to the station list (not to the Recipe Forge start page). Saving goes back to the recipe list.
+31. Anvil / grindstone / smithing: the arrow and the result no longer overlap "Second item"; blocked text sits under the Mode button.
+32. "Other mods" is now "Mods": list of installed mods (search bar) -> the mod's machines (search bar) -> editor.
+33. Lists show readable names (Mana Boost, not ars_nouveau:mana_boost). Hold Shift while hovering a row to see the full name.
+    Long names scroll while hovering. All list rows start on the left; check boxes line up.
+34. Every + / - pair is now a box: click it and type a number (result count, cook time, XP, anvil levels, loot weights, counts,
+    rolls, mB, chance, enchantment and world gen numbers, mob spawn numbers). Page arrows < > stay.
+35. Output count: crafting, stonecutter, smithing, anvil, grindstone, mechanical crafter and other mods' results have a count box.
+    Furnaces say "Always 1" (a Minecraft rule). Mod ingredients / fluids get an amount box where the mod supports one.
+36. History: Delete (one entry) next to Undo, and Delete all next to Back (asks first).
+37. Biome Forge: Undo / Reset puts colours back right away (if something still looks wrong the message tells you to re-enter).
+38. Structure Forge shows the same number of rows per page as the other lists.
+39. Enchantment Forge: switches for where it can appear (enchanting table, chest loot, villager trades, mob equipment).
+40. World Gen Forge: choose which block an ore feature generates.
+41. Biome Forge -> Mobs: choose which mobs spawn in a biome, in which group, with weight and min/max (re-enter the world).
+
+## Known limits (0.10.0)
+- Furnace-type recipes cannot make more than 1 item (vanilla format).
+- Some places still show technical names (page banners and a few small labels).
+- Mod ingredient counts only work when the mod's recipe format supports a count.

@@ -154,6 +154,7 @@ public class RecipeListScreen extends ForgeScreen {
             return;
         }
         awaitingId = null;
+        status = "";
         try {
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
             String type = obj.has("type") ? obj.get("type").getAsString() : "";

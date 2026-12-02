@@ -101,8 +101,13 @@ public final class BiomeClient {
         Object[] saved = ORIGINALS.get(biome);
         Field effects = effectsField();
         if (saved == null) {
-            saved = new Object[3];
+            saved = new Object[4];
             saved[2] = effects == null ? null : effects.get(biome);
+            int[] before = new int[BiomeServer.SLOTS.size()];
+            for (int i = 0; i < before.length; i++) {
+                before[i] = BiomeServer.effective(biome, BiomeServer.SLOTS.get(i));
+            }
+            saved[3] = before;   // what the biome looked like before we touched it
             ORIGINALS.put(biome, saved);
         }
         boolean done = false;
@@ -171,6 +176,24 @@ public final class BiomeClient {
             }
         } catch (Exception ignored) {
             // nothing to put back
+        }
+        // If putting the old settings back did not bring the old colours back, set each colour to what it used to be.
+        try {
+            int[] before = (int[]) saved[3];
+            Map<String, Integer> original = new HashMap<>();
+            boolean different = false;
+            for (int i = 0; i < before.length; i++) {
+                String slot = BiomeServer.SLOTS.get(i);
+                original.put(slot, before[i]);
+                if (BiomeServer.effective(biome, slot) != before[i]) {
+                    different = true;
+                }
+            }
+            if (different) {
+                modify(biome, original);
+            }
+        } catch (Exception e) {
+            lastError = "Could not put the colours back: " + e.getMessage();
         }
     }
 

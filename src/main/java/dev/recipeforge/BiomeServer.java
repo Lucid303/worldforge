@@ -161,6 +161,6 @@ public final class BiomeServer {
         History.add(player.getGameProfile().getName(), "BIOME_RESET", (id == null || id.isEmpty()) ? "all biomes" : id,
                 before, "");
         broadcast();
-        ServerHandler.ok(player, "Colours put back to normal.");
+        ServerHandler.ok(player, "Colours put back to normal. If something still looks wrong, leave and re-enter the world.");
     }
 }

@@ -137,10 +137,8 @@ public class LootBrowserScreen extends ForgeScreen {
                 break;
             }
             final String id = filtered.get(index);
-            addDynamic(Button.builder(
-                    Component.literal(this.font.plainSubstrByWidth(id, boxWidth - 40)),
-                    b -> this.minecraft.setScreen(new LootTableScreen(this, id)))
-                    .bounds(left + 22, top + i * ROW, boxWidth - 22, ROW - 2).build());
+            addDynamic(new RowButton(left, top + i * ROW, boxWidth, ROW - 2, Names.prettyWithMod(id), iconFor(id), null,
+                    b -> this.minecraft.setScreen(new LootTableScreen(this, id))), id);
         }
     }
 
@@ -206,13 +204,6 @@ public class LootBrowserScreen extends ForgeScreen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         StationInfo.banner(g, this.font, this.width, StationInfo.loot(), "Drops and chest loot");
-        for (int i = 0; i < perPage; i++) {
-            int index = page * perPage + i;
-            if (index >= filtered.size()) {
-                break;
-            }
-            g.renderItem(iconFor(filtered.get(index)), left + 3, top + i * ROW);
-        }
         drawPager(g, this.width / 2, this.height - 28, page, (filtered.size() - 1) / perPage + 1);
         drawStatus(g, left, this.height - 52, boxWidth);
     }

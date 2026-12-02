@@ -105,11 +105,12 @@ public class StructureBiomesScreen extends ForgeScreen {
                 break;
             }
             final String id = filtered.get(index);
-            addDynamic(Button.builder(Component.empty(), b -> {
-                if (!selected.remove(id)) {
-                    selected.add(id);
-                }
-            }).bounds(left, top + i * ROW, boxWidth, ROW - 1).build());
+            addDynamic(new RowButton(left, top + i * ROW, boxWidth, ROW - 1, Names.display("biome", id), null,
+                    () -> selected.contains(id), b -> {
+                        if (!selected.remove(id)) {
+                            selected.add(id);
+                        }
+                    }), id);
         }
     }
 
@@ -188,21 +189,6 @@ public class StructureBiomesScreen extends ForgeScreen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         StationInfo.banner(g, this.font, this.width, StationInfo.structure(), structureId);
-        for (int i = 0; i < perPage; i++) {
-            int index = page * perPage + i;
-            if (index >= filtered.size() || !loaded) {
-                break;
-            }
-            String id = filtered.get(index);
-            int y = top + i * ROW;
-            int bx = left + 6;
-            Ui.outline(g, bx, y + 2, 11, 11, 0xFFFFFFFF);
-            g.fill(bx + 1, y + 3, bx + 10, y + 12, 0xFF000000);
-            if (selected.contains(id)) {
-                g.fill(bx + 2, y + 4, bx + 9, y + 11, 0xFF55FF55);
-            }
-            g.drawString(this.font, this.font.plainSubstrByWidth(id, boxWidth - 40), left + 24, y + 4, 0xFFFFFF);
-        }
         drawPager(g, this.width / 2, this.height - 52, page, (filtered.size() - 1) / perPage + 1);
         g.drawString(this.font, selected.size() + " ticked", left, this.height - 46, 0xAAAAAA);
         drawStatus(g, left, this.height - 82, boxWidth);

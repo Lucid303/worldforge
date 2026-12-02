@@ -91,6 +91,9 @@ public class TagScreen extends ForgeScreen {
             Block block = BuiltInRegistries.BLOCK.getOptional(rl).orElse(null);
             return block == null || block.asItem() == Items.AIR ? ItemStack.EMPTY : new ItemStack(block.asItem());
         }
+        if (registry.equals("enchantment")) {
+            return new ItemStack(Items.ENCHANTED_BOOK);
+        }
         if (registry.equals("entity_type")) {
             EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(rl).orElse(null);
             SpawnEggItem egg = type == null ? null : SpawnEggItem.byId(type);
@@ -129,7 +132,7 @@ public class TagScreen extends ForgeScreen {
             this.minecraft.setScreen(new IdPickerScreen(this, "Add a mob", ids, id -> {
                 added.add(id);
                 removed.remove(id);
-            }));
+            }, id -> dev.recipeforge.Names.display("entity", id)));
         } else {
             this.minecraft.setScreen(new ItemPickerScreen(this, "Add to the tag", registry.equals("block"), id -> {
                 added.add(id);

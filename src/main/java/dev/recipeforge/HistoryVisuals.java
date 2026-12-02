@@ -242,6 +242,33 @@ public final class HistoryVisuals {
     private static void drawBiome(GuiGraphics g, Font font, String text, int x, int y) {
         try {
             JsonObject o = JsonParser.parseString(text).getAsJsonObject();
+            if (!o.has("color")) {
+                // a list of spawning mobs: one row of spawn eggs per group
+                int row = 0;
+                for (Map.Entry<String, JsonElement> cat : o.entrySet()) {
+                    if (!cat.getValue().isJsonArray() || cat.getValue().getAsJsonArray().isEmpty() || row >= 5) {
+                        continue;
+                    }
+                    g.drawString(font, font.plainSubstrByWidth(Names.pretty(cat.getKey()), 70), x, y + row * 18 + 5, 0xCCCCCC);
+                    int col = 0;
+                    for (JsonElement e : cat.getValue().getAsJsonArray()) {
+                        if (col >= 8) {
+                            break;
+                        }
+                        ItemStack egg = tagIcon("entity_type", e.getAsJsonObject().get("type").getAsString());
+                        Ui.slot(g, x + 72 + col * 18, y + row * 18, 18);
+                        if (!egg.isEmpty()) {
+                            g.renderItem(egg, x + 73 + col * 18, y + row * 18 + 1);
+                        }
+                        col++;
+                    }
+                    row++;
+                }
+                if (row == 0) {
+                    g.drawString(font, "no mobs", x, y, 0x888888);
+                }
+                return;
+            }
             int color = o.get("color").getAsInt() & 0xFFFFFF;
             g.fill(x, y, x + 44, y + 28, 0xFF000000);
             g.fill(x + 1, y + 1, x + 43, y + 27, 0xFF000000 | color);
@@ -347,6 +374,9 @@ public final class HistoryVisuals {
         ResourceLocation rl = ResourceLocation.tryParse(id);
         if (rl == null) {
             return ItemStack.EMPTY;
+        }
+        if (registry.equals("enchantment")) {
+            return new ItemStack(Items.ENCHANTED_BOOK);
         }
         if (registry.equals("block")) {
             Block block = BuiltInRegistries.BLOCK.getOptional(rl).orElse(null);

@@ -1,11 +1,16 @@
 package dev.recipeforge;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.DoubleConsumer;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -18,6 +23,8 @@ public abstract class ForgeScreen extends Screen implements ServerFeedbackListen
     protected final Screen parent;
     protected String status = "";
     private final List<AbstractWidget> dynamicWidgets = new ArrayList<>();
+    private final Map<AbstractWidget, String> fullNames = new IdentityHashMap<>();
+    private boolean lastShift = false;
 
     protected ForgeScreen(Component title, Screen parent) {
         super(title);
@@ -46,6 +53,13 @@ public abstract class ForgeScreen extends Screen implements ServerFeedbackListen
             this.minecraft.setScreen(null);
             return;
         }
+        boolean shift = Screen.hasShiftDown();
+        if (shift != lastShift) {
+            lastShift = shift;
+            for (Map.Entry<AbstractWidget, String> e : fullNames.entrySet()) {
+                e.getKey().setTooltip(shift ? Tooltip.create(Component.literal(e.getValue())) : null);
+            }
+        }
         onForgeTick();
     }
 
@@ -61,9 +75,18 @@ public abstract class ForgeScreen extends Screen implements ServerFeedbackListen
         return widget;
     }
 
+    /** Like addDynamic, and holding Shift while the mouse is over the row shows the full technical name. */
+    protected <T extends AbstractWidget> T addDynamic(T widget, String fullName) {
+        addDynamic(widget);
+        fullNames.put(widget, fullName);
+        widget.setTooltip(lastShift ? Tooltip.create(Component.literal(fullName)) : null);
+        return widget;
+    }
+
     protected void clearDynamic() {
         for (AbstractWidget w : dynamicWidgets) {
             this.removeWidget(w);
+            fullNames.remove(w);
         }
         dynamicWidgets.clear();
     }
@@ -71,6 +94,29 @@ public abstract class ForgeScreen extends Screen implements ServerFeedbackListen
     /** Call at the start of init(): the screen just threw all its widgets away. */
     protected void forgetDynamic() {
         dynamicWidgets.clear();
+        fullNames.clear();
+    }
+
+    /**
+     * A box you click and type a number into (instead of + and - buttons).
+     * The new value is passed on while you type; empty or half-typed text is ignored.
+     */
+    protected EditBox numberBox(int x, int y, int width, String initial, boolean decimal, boolean negative, DoubleConsumer onChange) {
+        EditBox box = new EditBox(this.font, x, y, width, 16, Component.empty());
+        box.setMaxLength(10);
+        String pattern = (negative ? "-?" : "") + "\\d{0,9}" + (decimal ? "(\\.\\d{0,3})?" : "");
+        box.setFilter(s -> s.matches(pattern));
+        box.setValue(initial);
+        box.setResponder(text -> {
+            try {
+                onChange.accept(Double.parseDouble(text));
+            } catch (NumberFormatException ignored) {
+                // still typing
+            }
+        });
+        box.setTooltip(Tooltip.create(Component.literal("Click and type a number.")));
+        this.addRenderableWidget(box);
+        return box;
     }
 
     /** Draw row backgrounds etc. here: it runs BEFORE the buttons, so buttons keep their normal colours. */

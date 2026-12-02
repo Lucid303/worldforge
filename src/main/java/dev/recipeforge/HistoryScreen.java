@@ -90,6 +90,8 @@ public class HistoryScreen extends ForgeScreen {
             case "RESTORE", "LOOT_RESTORE", "STRUCT_RESTORE", "BIOME_RESET", "LOOT_ENABLE",
                  "TAG_RESTORE", "ENCH_RESTORE", "GEN_RESTORE" -> "undid";
             case "BIOME_SET" -> "colour";
+            case "SPAWN_SET" -> "spawns";
+            case "SPAWN_RESTORE" -> "undid";
             case "STRUCT_SET_BIOMES" -> "biomes";
             default -> action.toLowerCase();
         };
@@ -100,7 +102,7 @@ public class HistoryScreen extends ForgeScreen {
         return switch (r.module()) {
             case "recipe" -> "RESTORE";
             case "loot" -> "LOOT_RESTORE";
-            case "biome" -> "BIOME_RESET";
+            case "biome" -> r.action().startsWith("SPAWN") ? "SPAWN_RESTORE" : "BIOME_RESET";
             case "structure" -> "STRUCT_RESTORE";
             case "tag" -> "TAG_RESTORE";
             case "enchantment" -> "ENCH_RESTORE";
@@ -171,6 +173,12 @@ public class HistoryScreen extends ForgeScreen {
                         .bounds(panelX, by, 60, 20)
                         .tooltip(Tooltip.create(Component.literal("Put the original back."))).build());
             }
+            this.addRenderableWidget(Button.builder(Component.literal("Delete"), b -> {
+                PacketDistributor.sendToServer(new RecipeEditPayload("HISTORY_DELETE", Long.toString(selectedRow.seq()), ""));
+                selectedRow = null;
+                this.rebuildWidgets();
+            }).bounds(panelX + 128, by, 60, 20)
+                    .tooltip(Tooltip.create(Component.literal("Remove this entry from the history list (the change itself stays)."))).build());
             if (recipeRow) {
                 this.addRenderableWidget(Button.builder(Component.literal("Redo"), b ->
                         PacketDistributor.sendToServer(new RecipeEditPayload("REAPPLY", "", Long.toString(selectedRow.seq()))))
@@ -181,6 +189,13 @@ public class HistoryScreen extends ForgeScreen {
 
         this.addRenderableWidget(Button.builder(Component.literal("Back"), b -> this.onClose())
                 .bounds(this.width - 78, this.height - 28, 70, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Delete all"), b ->
+                this.minecraft.setScreen(new ConfirmScreen(this, "Delete all history", Items.TNT, 0xFF8A2A2A,
+                        java.util.List.of("This clears the whole history list.",
+                                "The changes themselves stay as they are."),
+                        "Yes, delete all history", "HISTORY_CLEAR")))
+                .bounds(this.width - 162, this.height - 28, 80, 20)
+                .tooltip(Tooltip.create(Component.literal("Clear the whole history list."))).build());
         addPager(left + listW / 2, this.height - 28, () -> changePage(-1), () -> changePage(1));
     }
 
@@ -213,9 +228,9 @@ public class HistoryScreen extends ForgeScreen {
                 break;
             }
             final Row row = shown.get(index);
-            String label = "#" + row.seq() + " " + row.module() + " " + shortVerb(row.action()) + " " + row.id();
-            addDynamic(Button.builder(Component.literal(this.font.plainSubstrByWidth(label, listW - 8)),
-                    b -> select(row)).bounds(left, top + i * ROW, listW, ROW - 2).build());
+            String label = "#" + row.seq() + " " + row.module() + " " + shortVerb(row.action()) + " " + Names.pretty(row.id());
+            addDynamic(new RowButton(left, top + i * ROW, listW, ROW - 2, label, b -> select(row)),
+                    "#" + row.seq() + " " + row.id());
         }
     }
 
@@ -328,6 +343,19 @@ public class HistoryScreen extends ForgeScreen {
             status = "";
         } catch (Exception ex) {
             status = "Could not read the history: " + ex.getMessage();
+        }
+        if (selectedRow != null) {
+            boolean still = false;
+            for (Row r : rows) {
+                if (r.seq() == selectedRow.seq()) {
+                    still = true;
+                }
+            }
+            if (!still) {
+                selectedRow = null;
+                this.rebuildWidgets();
+                return;
+            }
         }
         applyFilter();
         buildList();

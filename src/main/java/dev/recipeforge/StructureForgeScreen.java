@@ -44,7 +44,7 @@ public class StructureForgeScreen extends ForgeScreen {
         String prev = searchBox != null ? searchBox.getValue() : lastFilter;
         boxWidth = Math.min(this.width - 20, 460);
         left = (this.width - boxWidth) / 2;
-        perPage = Math.max(1, (this.height - top - 62) / ROW);
+        perPage = Math.max(1, (this.height - top - 40) / ROW);
 
         forgetDynamic();
         searchBox = new EditBox(this.font, left, 26, 220, 20, Component.literal("Search"));
@@ -93,10 +93,8 @@ public class StructureForgeScreen extends ForgeScreen {
                 break;
             }
             final String id = filtered.get(index);
-            addDynamic(Button.builder(
-                    Component.literal(this.font.plainSubstrByWidth(id, boxWidth - 10)),
-                    b -> this.minecraft.setScreen(new StructureBiomesScreen(this, id)))
-                    .bounds(left, top + i * ROW, boxWidth, ROW - 2).build());
+            addDynamic(new RowButton(left, top + i * ROW, boxWidth, ROW - 2, Names.prettyWithMod(id),
+                    b -> this.minecraft.setScreen(new StructureBiomesScreen(this, id))), id);
         }
     }
 

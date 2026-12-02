@@ -56,6 +56,13 @@ public final class TagServer {
         };
     }
 
+    private static Registry<?> registryOf(String name, MinecraftServer server) {
+        if (name.equals("enchantment")) {
+            return server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        }
+        return registryOf(name);
+    }
+
     private static <T> List<String> membersOf(Registry<T> registry, ResourceLocation tagId) {
         List<String> out = new ArrayList<>();
         registry.getTag(TagKey.create(registry.key(), tagId)).ifPresent(named -> named.forEach(holder ->
@@ -88,7 +95,7 @@ public final class TagServer {
     private static void edit(ServerPlayer player, MinecraftServer server, String idText, String data) {
         try {
             String[] parts = idText.split("\\|", 2);
-            Registry<?> registry = parts.length == 2 ? registryOf(parts[0]) : null;
+            Registry<?> registry = parts.length == 2 ? registryOf(parts[0], server) : null;
             ResourceLocation tag = parts.length == 2 ? ResourceLocation.tryParse(parts[1]) : null;
             Path file = registry == null || tag == null ? null : overlay(parts[0], tag);
             if (file == null) {
@@ -159,7 +166,7 @@ public final class TagServer {
         try {
             String[] parts = idText.split("\\|", 2);
             ResourceLocation tag = parts.length == 2 ? ResourceLocation.tryParse(parts[1]) : null;
-            Path file = tag == null || registryOf(parts[0]) == null ? null : overlay(parts[0], tag);
+            Path file = tag == null || registryOf(parts[0], server) == null ? null : overlay(parts[0], tag);
             if (file == null || !Files.deleteIfExists(file)) {
                 ServerHandler.fail(player, "There is no edit of that tag to undo.");
                 return;

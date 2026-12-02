@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.recipeforge.ForgeScreen;
+import dev.recipeforge.Names;
+import dev.recipeforge.RowButton;
 import dev.recipeforge.SearchFilter;
 import dev.recipeforge.StationInfo;
 import net.minecraft.client.gui.GuiGraphics;
@@ -117,9 +119,8 @@ public class TagForgeScreen extends ForgeScreen {
                 break;
             }
             final String id = filtered.get(index);
-            addDynamic(Button.builder(Component.literal(this.font.plainSubstrByWidth("#" + id, boxWidth - 10)),
-                    b -> this.minecraft.setScreen(new TagScreen(this, registry, id)))
-                    .bounds(left, top + i * ROW, boxWidth, ROW - 2).build());
+            addDynamic(new RowButton(left, top + i * ROW, boxWidth, ROW - 2, Names.prettyWithMod(id),
+                    b -> this.minecraft.setScreen(new TagScreen(this, registry, id))), "#" + id);
         }
     }
 

@@ -7,6 +7,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import dev.recipeforge.ItemPickerScreen;
+import dev.recipeforge.Names;
 import dev.recipeforge.RecipeEditPayload;
 import dev.recipeforge.StationInfo;
 import net.minecraft.client.gui.screens.Screen;
@@ -97,7 +99,27 @@ public class GenScreen extends NumberRowsScreen {
                 if (configured != null && configured.has("config") && configured.get("config").isJsonObject()) {
                     numberOn(configured.getAsJsonObject("config"), "size", "Vein size", 0, 64);
                 }
-                status = numberRows.isEmpty() ? "Nothing in this feature can be changed with these buttons." : "";
+                buttonRows.clear();
+                if (configured != null && configured.has("config") && configured.get("config").isJsonObject()
+                        && configured.getAsJsonObject("config").has("targets")
+                        && configured.getAsJsonObject("config").get("targets").isJsonArray()) {
+                    int n = 1;
+                    for (JsonElement t : configured.getAsJsonObject("config").getAsJsonArray("targets")) {
+                        if (t.isJsonObject() && t.getAsJsonObject().has("state") && t.getAsJsonObject().get("state").isJsonObject()) {
+                            final JsonObject state = t.getAsJsonObject().getAsJsonObject("state");
+                            if (state.has("Name")) {
+                                buttonRows.add(new ButtonRow("Block it places " + n++,
+                                        () -> Names.pretty(state.get("Name").getAsString()), "Choose",
+                                        "Choose which block this generates.", () ->
+                                        this.minecraft.setScreen(new ItemPickerScreen(this, "Pick the block", true, id -> {
+                                            state.addProperty("Name", id);
+                                            state.remove("Properties");
+                                        }))));
+                            }
+                        }
+                    }
+                }
+                status = numberRows.isEmpty() && buttonRows.isEmpty() ? "Nothing in this feature can be changed here." : "";
                 this.rebuildWidgets();
             } catch (Exception e) {
                 status = "Could not read this feature: " + e.getMessage();

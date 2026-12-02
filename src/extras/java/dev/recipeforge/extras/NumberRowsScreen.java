@@ -7,23 +7,33 @@ import java.util.function.Supplier;
 
 import dev.recipeforge.ForgeScreen;
 import dev.recipeforge.StationInfo;
+import dev.recipeforge.Ui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** A screen made of rows "name  value  -5 -1 +1 +5", used by the Enchantment and World Gen editors. */
+/**
+ * A screen made of rows: number rows ("name  [type a number]") and button rows ("name  value  [button]").
+ * Used by the Enchantment and World Gen editors.
+ */
 public abstract class NumberRowsScreen extends ForgeScreen {
     protected record Row(String label, Supplier<Integer> get, Consumer<Integer> set, int min, int max) {}
 
+    protected record ButtonRow(String label, Supplier<String> value, String button, String tip, Runnable action) {}
+
     protected static final int ROW_H = 22;
     protected final List<Row> numberRows = new ArrayList<>();
+    protected final List<ButtonRow> buttonRows = new ArrayList<>();
     protected final StationInfo.Info info;
     protected final String subtitle;
     protected int left;
     protected int boxWidth;
     protected final int top = 34;
+    private int page = 0;
+    private int perPage = 1;
+    private boolean requested = false;
 
     protected NumberRowsScreen(Screen parent, StationInfo.Info info, String subtitle) {
         super(Component.literal(info.name()), parent);
@@ -35,14 +45,11 @@ public abstract class NumberRowsScreen extends ForgeScreen {
 
     protected abstract void sendRestore();
 
-    /** Extra widgets (for example a "Change" button) under the number rows. y is the first free row. */
-    protected void addExtraWidgets(int y) {}
-
-    protected void drawExtra(GuiGraphics g, int y) {}
-
     protected void requestData() {}
 
-    private boolean requested = false;
+    private int total() {
+        return numberRows.size() + buttonRows.size();
+    }
 
     @Override
     protected void init() {
@@ -52,26 +59,24 @@ public abstract class NumberRowsScreen extends ForgeScreen {
         }
         boxWidth = Math.min(this.width - 20, 400);
         left = (this.width - boxWidth) / 2;
-        for (int i = 0; i < numberRows.size(); i++) {
-            final Row row = numberRows.get(i);
-            int y = top + i * ROW_H;
-            int bx = left + 214;
-            this.addRenderableWidget(Button.builder(Component.literal("Min"), b -> row.set().accept(row.min()))
-                    .bounds(bx, y, 30, 18)
-                    .tooltip(Tooltip.create(Component.literal("Set to the lowest possible value."))).build());
-            int[] steps = {-5, -1, 1, 5};
-            for (int s = 0; s < 4; s++) {
-                final int step = steps[s];
-                this.addRenderableWidget(Button.builder(Component.literal(step > 0 ? "+" + step : String.valueOf(step)),
-                        b -> row.set().accept(Math.max(row.min(), Math.min(row.max(), row.get().get() + step))))
-                        .bounds(bx + 32 + s * 28, y, 26, 18)
-                        .tooltip(Tooltip.create(Component.literal(step > 0 ? "Raise by " + step : "Lower by " + (-step)))).build());
+        perPage = Math.max(1, (this.height - top - 60) / ROW_H);
+        page = Math.max(0, Math.min(page, (total() - 1) / perPage));
+        for (int i = 0; i < perPage; i++) {
+            int index = page * perPage + i;
+            if (index >= total()) {
+                break;
             }
-            this.addRenderableWidget(Button.builder(Component.literal("Max"), b -> row.set().accept(row.max()))
-                    .bounds(bx + 144, y, 30, 18)
-                    .tooltip(Tooltip.create(Component.literal("Set to the highest possible value."))).build());
+            int y = top + i * ROW_H;
+            if (index < numberRows.size()) {
+                final Row row = numberRows.get(index);
+                numberBox(left + 230, y + 1, 70, String.valueOf(row.get().get()), false, true,
+                        v -> row.set().accept((int) Math.max(row.min(), Math.min(row.max(), v))));
+            } else {
+                final ButtonRow row = buttonRows.get(index - numberRows.size());
+                this.addRenderableWidget(Button.builder(Component.literal(row.button()), b -> row.action().run())
+                        .bounds(left + 330, y + 1, 70, 18).tooltip(Tooltip.create(Component.literal(row.tip()))).build());
+            }
         }
-        addExtraWidgets(top + numberRows.size() * ROW_H);
 
         int by = this.height - 28;
         this.addRenderableWidget(Button.builder(Component.literal("Save"), b -> sendSave())
@@ -82,19 +87,44 @@ public abstract class NumberRowsScreen extends ForgeScreen {
                 .tooltip(Tooltip.create(Component.literal("Put the original values back."))).build());
         this.addRenderableWidget(Button.builder(Component.literal("Back"), b -> this.onClose())
                 .bounds(this.width - 78, by, 70, 20).build());
+        addPager(this.width - 144, by, () -> changePage(-1), () -> changePage(1));
+    }
+
+    private void changePage(int delta) {
+        int max = Math.max(0, (total() - 1) / perPage);
+        int newPage = Math.max(0, Math.min(max, page + delta));
+        if (newPage != page) {
+            page = newPage;
+            this.rebuildWidgets();
+        }
+    }
+
+    @Override
+    protected void scrollPage(int delta) {
+        changePage(delta);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         StationInfo.banner(g, this.font, this.width, info, subtitle);
-        for (int i = 0; i < numberRows.size(); i++) {
-            Row row = numberRows.get(i);
+        for (int i = 0; i < perPage; i++) {
+            int index = page * perPage + i;
+            if (index >= total()) {
+                break;
+            }
             int y = top + i * ROW_H;
-            g.drawString(this.font, this.font.plainSubstrByWidth(row.label(), 165), left + 4, y + 5, 0xFFFFFF);
-            g.drawString(this.font, String.valueOf(row.get().get()), left + 176, y + 5, 0xFFFF55);
+            if (index < numberRows.size()) {
+                Ui.scrollText(g, this.font, numberRows.get(index).label(), left + 4, y + 6, 220, 0xFFFFFF,
+                        Ui.inside(mouseX, mouseY, left + 4, y, 220, ROW_H));
+            } else {
+                ButtonRow row = buttonRows.get(index - numberRows.size());
+                g.drawString(this.font, this.font.plainSubstrByWidth(row.label(), 150), left + 4, y + 6, 0xFFFFFF);
+                Ui.scrollText(g, this.font, row.value().get(), left + 160, y + 6, 160, 0xAAAAAA,
+                        Ui.inside(mouseX, mouseY, left + 160, y, 160, ROW_H));
+            }
         }
-        drawExtra(g, top + numberRows.size() * ROW_H);
+        drawPager(g, this.width - 144, this.height - 28, page, (total() - 1) / perPage + 1);
         drawStatus(g, left, this.height - 52, boxWidth);
     }
 }

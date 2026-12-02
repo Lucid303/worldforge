@@ -57,7 +57,11 @@ public class WorldForgeScreen extends ForgeScreen {
                     .tooltip(Tooltip.create(Component.literal(tile.hint()))).build());
         }
         this.addRenderableWidget(Button.builder(Component.literal("Reset all"),
-                b -> this.minecraft.setScreen(new ConfirmResetScreen(this)))
+                b -> this.minecraft.setScreen(new ConfirmScreen(this, "Reset all", Items.TNT, 0xFF8A2A2A,
+                        java.util.List.of("This removes every change you made: recipes, loot, tags, colours,",
+                                "structures, enchantments and world generation.",
+                                "A backup zip is saved first in the worldforge-exports folder."),
+                        "Yes, put everything back to normal", "RESET_ALL")))
                 .bounds(this.width - 192, 28, 90, 18).tooltip(Tooltip.create(Component.literal(
                         "Undo every change and put everything back to normal. A backup is saved first."))).build());
         this.addRenderableWidget(Button.builder(Component.literal("Pack Export"), b -> {

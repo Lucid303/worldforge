@@ -23,6 +23,27 @@ public final class Ui {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
+    /** Draws text; if it is too long it is cut with "..." and scrolls back and forth while the mouse is over it. */
+    public static void scrollText(GuiGraphics g, net.minecraft.client.gui.Font font, String text, int x, int y,
+                                  int maxWidth, int color, boolean hovered) {
+        int width = font.width(text);
+        if (width <= maxWidth) {
+            g.drawString(font, text, x, y, color);
+            return;
+        }
+        if (!hovered) {
+            String cut = font.plainSubstrByWidth(text, Math.max(0, maxWidth - font.width("..."))) + "...";
+            g.drawString(font, cut, x, y, color);
+            return;
+        }
+        double overflow = width - maxWidth;
+        double t = (System.currentTimeMillis() % 6000L) / 6000.0;
+        double phase = t < 0.5 ? t * 2 : (1 - t) * 2;
+        g.enableScissor(x, y - 2, x + maxWidth, y + 10);
+        g.drawString(font, text, x - (int) (overflow * phase), y, color);
+        g.disableScissor();
+    }
+
     /** Picks one of several items, switching once per second (for tags with many items). */
     public static ItemStack cycle(ItemStack[] items) {
         if (items == null || items.length == 0) {
